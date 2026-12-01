@@ -16,6 +16,8 @@ describe('AuthController: GET /auth/socket-ticket', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
+      {} as never,
       tokens as never,
     );
     const me = { id: 'u-1', email: 'u@rx.test', role: 'MANAGER', authEpoch: 5 } as never;

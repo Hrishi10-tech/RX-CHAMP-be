@@ -68,6 +68,20 @@ export interface AppConfig {
       apiUrl: string;
     };
   };
+  /**
+   * 4.2: outgoing email (forgot-password codes) over SMTP, e.g. Gmail with an app
+   * password. Empty host: nothing is sent and the message is written to the log, so a
+   * developer's machine works without an account. The password is never logged.
+   */
+  mail: {
+    host: string;
+    port: number;
+    /** TLS from the start (port 465). False: STARTTLS on 587. */
+    secure: boolean;
+    user: string;
+    pass: string;
+    from: string;
+  };
   agent: {
     binaryPath: string;
     /** S3 object key for the agent binary; when set, it's served from S3 not disk. */
@@ -148,6 +162,20 @@ export default (): AppConfig => ({
       tokenUrl: process.env.FCM_TOKEN_URL?.trim() ?? '',
       apiUrl: process.env.FCM_API_URL?.trim() ?? '',
     },
+  },
+  mail: {
+    host: process.env.SMTP_HOST?.trim() ?? '',
+    port: parseInt(process.env.SMTP_PORT?.trim() || '465', 10),
+    // Port 465 is TLS from the start; 587 upgrades with STARTTLS. SMTP_SECURE overrides.
+    secure: process.env.SMTP_SECURE?.trim()
+      ? process.env.SMTP_SECURE.trim().toLowerCase() === 'true'
+      : (process.env.SMTP_PORT?.trim() || '465') === '465',
+    user: process.env.SMTP_USER?.trim() ?? '',
+    // Gmail shows app passwords in groups of four; the spaces are not part of it.
+    pass: (process.env.SMTP_PASS ?? '').replace(/\s+/g, ''),
+    from:
+      process.env.MAIL_FROM?.trim() ||
+      (process.env.SMTP_USER?.trim() ? `RX Vision <${process.env.SMTP_USER.trim()}>` : ''),
   },
   agent: {
     // `||`, not `??`: an empty AGENT_BINARY_PATH= must mean "not set", never the

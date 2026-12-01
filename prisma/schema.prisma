@@ -564,6 +564,7 @@ model User {
   awayEvents         AwayEvent[]
 
   refreshTokens    RefreshToken[]
+  passwordResets   PasswordReset[]
   devices          Device[]
   dailyReports     DailyReport[]
   auditLogs        AuditLog[]
@@ -608,6 +609,24 @@ model RefreshToken {
   @@index([userId])
   @@index([expiresAt])
   @@map("refresh_tokens")
+}
+
+/// 4.2: a "forgot password" code emailed to someone. Only its hash is kept; it works
+/// once, for 15 minutes, and for 5 tries.
+model PasswordReset {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @map("code_hash")
+  expiresAt DateTime  @map("expires_at")
+  attempts  Int       @default(0)
+  usedAt    DateTime? @map("used_at")
+  ip        String?
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+  @@map("password_resets")
 }
 
 model Device {

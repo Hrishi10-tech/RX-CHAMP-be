@@ -11,6 +11,7 @@ import { WebsocketModule } from '@shared/websocket/websocket.module';
 import { AppLoggerModule } from '@shared/logger/logger.module';
 import { TenancyModule } from '@shared/tenancy/tenancy.module';
 import { AuditModule } from '@shared/audit/audit.module';
+import { MailModule } from '@shared/mail/mail.module';
 import { FeaturesModule } from '@shared/features/features.module';
 import { AvatarCatalogModule } from '@shared/avatars/avatar-catalog.module';
 
@@ -53,6 +54,7 @@ import { ApprovalSyncModule } from '@modules/approval-sync/approval-sync.module'
     PrismaModule,
     TenancyModule,
     AuditModule,
+    MailModule,
     CacheModule,
     SecurityModule,
     EventsModule,

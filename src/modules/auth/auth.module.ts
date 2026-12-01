@@ -8,6 +8,10 @@ import { LogoutUserUseCase } from './application/use-cases/logout-user.use-case'
 import { FailedLoginsByAddress } from './application/failed-logins-by-address.service';
 import { LoginAttempts } from './application/login-attempts.service';
 import { ChangePasswordUseCase } from './application/use-cases/change-password.use-case';
+import { RequestPasswordResetUseCase } from './application/use-cases/request-password-reset.use-case';
+import { ResetPasswordUseCase } from './application/use-cases/reset-password.use-case';
+import { PASSWORD_RESET_REPOSITORY } from './domain/password-reset.repository';
+import { PrismaPasswordResetRepository } from './infrastructure/prisma-password-reset.repository';
 import { SignOutOnAccessChangeSubscriber } from './application/sign-out-on-access-change.subscriber';
 import { RefreshTokenCleanupJob } from './application/jobs/refresh-token-cleanup.job';
 import { AuthController } from './presentation/auth.controller';
@@ -29,12 +33,15 @@ import { PrismaRefreshTokenRepository } from './infrastructure/prisma-refresh-to
     RefreshTokenUseCase,
     LogoutUserUseCase,
     ChangePasswordUseCase,
+    RequestPasswordResetUseCase,
+    ResetPasswordUseCase,
     SignOutOnAccessChangeSubscriber,
     RefreshTokenCleanupJob,
     AuthCookieService,
     JwtStrategy,
     { provide: AUTH_USER_READER, useClass: PrismaAuthUserReader },
     { provide: REFRESH_TOKEN_REPOSITORY, useClass: PrismaRefreshTokenRepository },
+    { provide: PASSWORD_RESET_REPOSITORY, useClass: PrismaPasswordResetRepository },
   ],
   // 4.0: key sign-out (signout-keys module) ends the agent's sessions.
   exports: [REFRESH_TOKEN_REPOSITORY],

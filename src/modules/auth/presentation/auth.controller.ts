@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Request, Response } from 'express';
 import { JwtAuthGuard } from '@shared/rbac/jwt-auth.guard';
@@ -11,8 +11,16 @@ import {
   TOKEN_SERVICE,
   TokenService,
 } from '@shared/security/token.service.port';
-import { ChangePasswordDto, EnrollDto, LoginDto } from '../application/dto';
+import {
+  ChangePasswordDto,
+  EnrollDto,
+  ForgotPasswordDto,
+  LoginDto,
+  ResetPasswordDto,
+} from '../application/dto';
 import { ChangePasswordUseCase } from '../application/use-cases/change-password.use-case';
+import { RequestPasswordResetUseCase } from '../application/use-cases/request-password-reset.use-case';
+import { ResetPasswordUseCase } from '../application/use-cases/reset-password.use-case';
 import { AuthUserRecord } from '../domain/auth-user-reader.port';
 import { RefreshTokenMeta } from '../domain/refresh-token.repository';
 import { LoginUserUseCase } from '../application/use-cases/login-user.use-case';
@@ -30,6 +38,8 @@ export class AuthController {
     private readonly refreshToken: RefreshTokenUseCase,
     private readonly logoutUser: LogoutUserUseCase,
     private readonly changePassword: ChangePasswordUseCase,
+    private readonly requestReset: RequestPasswordResetUseCase,
+    private readonly resetPassword: ResetPasswordUseCase,
     private readonly cookies: AuthCookieService,
     @Inject(TOKEN_SERVICE) private readonly tokens: TokenService,
   ) {}
@@ -125,6 +135,34 @@ export class AuthController {
     );
     this.cookies.set(res, tokens);
     return { changed: true, signedOutOtherDevices: body.signOutOtherDevices ?? false };
+  }
+
+  @Post('forgot-password')
+  @HttpCode(200)
+  // Per address; each account can also get only 3 codes an hour.
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({
+    summary:
+      'Forgot password, step 1: email a 6-digit code (15 minutes, one use). Always answers ' +
+      '{ sent: true }, whether or not the email has an account.',
+  })
+  async forgotPassword(@Body() body: ForgotPasswordDto, @Req() req: Request) {
+    await this.requestReset.execute(body.email, req.ip ?? null);
+    return { sent: true };
+  }
+
+  @Post('reset-password')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({
+    summary:
+      'Forgot password, step 2: the emailed code and a new password. Signs the person out ' +
+      'everywhere; they then sign in with the new password. 400 RESET_CODE_INVALID, ' +
+      'RESET_TOO_MANY_TRIES or WEAK_PASSWORD.',
+  })
+  async resetWithCode(@Body() body: ResetPasswordDto) {
+    await this.resetPassword.execute(body.email, body.code, body.newPassword);
+    return { reset: true };
   }
 
   @Post('logout')

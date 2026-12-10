@@ -272,6 +272,8 @@ export interface ApprovalItemView {
   detail: string;
   reason: string | null;
   needsComment: boolean;
+  /** A comment is still missing and the person's day has ended: it will not come. */
+  dayEnded: boolean;
   participants: MeetingParticipant[];
   startedAt: string;
   endedAt: string | null;

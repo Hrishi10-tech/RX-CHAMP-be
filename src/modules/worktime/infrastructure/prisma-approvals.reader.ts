@@ -321,6 +321,20 @@ export class PrismaApprovalsReader implements ApprovalsReader {
     return new Set(rows.map((r) => `${r.companyId}|${r.month}`));
   }
 
+  async endedDays(pairs: { userId: string; date: string }[]): Promise<Set<string>> {
+    const wanted = new Set(pairs.map((p) => `${p.userId}|${p.date}`));
+    if (!wanted.size) return new Set();
+    const rows = await this.prisma.workDayEnd.findMany({
+      where: {
+        userId: { in: [...new Set(pairs.map((p) => p.userId))] },
+        date: { in: [...new Set(pairs.map((p) => p.date))] },
+        endedAt: { not: null },
+      },
+      select: { userId: true, date: true },
+    });
+    return new Set(rows.map((r) => `${r.userId}|${r.date}`).filter((k) => wanted.has(k)));
+  }
+
   async pendingByUserDate(userIds: string[], fromDate: string, toDate: string, now: Date) {
     if (!userIds.length) return [];
     const rows = await this.prisma.$queryRaw<

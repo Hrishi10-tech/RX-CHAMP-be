@@ -108,6 +108,8 @@ export interface ApprovalsReader {
   digestCounts(now: Date): Promise<DigestRow[]>;
   /** Which of these months (YYYY-MM) are locked, as `companyId|month`. */
   lockedMonths(companyIds: string[], months: string[]): Promise<Set<string>>;
+  /** Which of these (person, day) pairs had their day ended (End Day or auto-close), as `userId|date`. */
+  endedDays(pairs: { userId: string; date: string }[]): Promise<Set<string>>;
   /** PENDING items per (person, day) in a date range, and how many are past due. */
   pendingByUserDate(
     userIds: string[],

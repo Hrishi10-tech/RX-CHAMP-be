@@ -172,6 +172,7 @@ function setup() {
     count: jest.fn().mockResolvedValue(0),
     countDecidedBetween: jest.fn().mockResolvedValue(0),
     lockedMonths: jest.fn().mockResolvedValue(new Set()),
+    endedDays: jest.fn().mockResolvedValue(new Set()),
   };
   const breaks = { listByIds: jest.fn().mockResolvedValue([]) };
   const meetings = {
@@ -752,6 +753,39 @@ describe('ApprovalsService views and lists', () => {
       ['Morning break auto-skipped', 'Auto-skipped at 12:00 PM · window 10:30 AM to 12:00 PM'],
       ['Meeting: Client call', '10:00 AM to 10:45 AM · 45 min · 1 person'],
     ]);
+  });
+
+  it('a skip still missing its comment says whether the day has ended (the comment will not come)', async () => {
+    const { svc, reader, breaks } = setup();
+    const open = skip({ id: 'b-open', outcome: 'AUTO_SKIPPED', reason: null });
+    const over = skip({ id: 'b-over', outcome: 'AUTO_SKIPPED', reason: null, date: '2026-10-13' });
+    const commented = skip({ id: 'b-said', date: '2026-10-13' });
+    breaks.listByIds.mockResolvedValue([open, over, commented]);
+    reader.endedDays.mockResolvedValue(new Set(['staff|2026-10-13']));
+    const items = await svc.views(
+      MGR,
+      [
+        { type: 'BREAK', id: 'b-open' },
+        { type: 'BREAK', id: 'b-over' },
+        { type: 'BREAK', id: 'b-said' },
+      ],
+      NOW,
+    );
+    expect(items.map((i) => [i.id, i.needsComment, i.dayEnded])).toEqual([
+      ['b-open', true, false],
+      ['b-over', true, true],
+      ['b-said', false, false],
+    ]);
+    // Only the skips still waiting for a comment are looked up.
+    expect(reader.endedDays).toHaveBeenCalledWith([
+      { userId: 'staff', date: '2026-10-14' },
+      { userId: 'staff', date: '2026-10-13' },
+    ]);
+
+    // Best-effort: a failed lookup never breaks the list.
+    reader.endedDays.mockRejectedValue(new Error('db down'));
+    const [again] = await svc.views(MGR, [{ type: 'BREAK', id: 'b-over' }], NOW);
+    expect(again).toMatchObject({ needsComment: true, dayEnded: false });
   });
 
   it('a lock of another organisation does not lock this one', async () => {

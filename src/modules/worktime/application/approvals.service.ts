@@ -198,6 +198,24 @@ export class ApprovalsService {
     return out;
   }
 
+  /**
+   * The days already ended (End Day or auto-close) of skips still missing their comment,
+   * as `userId|date`: the inbox then says the comment did not come instead of "wait for it".
+   */
+  private async endedDaysFor(rows: BreakRecordRow[]): Promise<Set<string>> {
+    const waiting = rows.filter((r) => needsComment(r));
+    if (!waiting.length) return new Set();
+    try {
+      return await this.reader.endedDays(
+        waiting.map((r) => ({ userId: r.userId, date: r.date })),
+      );
+    } catch (err) {
+      // Best-effort: the approvals list must never fail because of this hint.
+      this.logger.warn(`ended days unavailable: ${(err as Error).message}`);
+      return new Set();
+    }
+  }
+
   /** Each person's meetings around these windows: live ones and logged ones not rejected. */
   private async meetingsAround(
     windows: { row: BreakRecordRow; w: { from: Date; to: Date } }[],
@@ -744,6 +762,7 @@ export class ApprovalsService {
     );
     const isLocked = (userId: string, date: string) =>
       locked.has(lockKey(byId.get(userId)?.companyId, date));
+    const ended = await this.endedDaysFor(breaks);
     const names = new Map(people.map((p) => [p.id, personName(p)]));
     const breakById = new Map(breaks.map((b) => [b.id, b]));
     const meetingById = new Map(meetings.map((m) => [m.id, m]));
@@ -779,6 +798,7 @@ export class ApprovalsService {
               now,
               afterSkip.get(r.id) ?? null,
               own,
+              ended.has(`${r.userId}|${r.date}`),
             ),
           );
         }
@@ -815,6 +835,7 @@ export class ApprovalsService {
     now: Date,
     afterSkip: AfterSkipActivity | null = null,
     own = false,
+    dayEnded = false,
   ): ApprovalItemView {
     const view = ShiftMapper.recordView(r, now, names);
     const category = breakCategory({
@@ -840,6 +861,7 @@ export class ApprovalsService {
       detail: breakDetail(category, text, tz, now, own),
       reason: category === 'BREAK_OVERRUN' ? (r.overrunReason ?? r.reason) : r.reason,
       needsComment: needsComment(r),
+      dayEnded: needsComment(r) && dayEnded,
       participants: [],
       startedAt: r.startedAt.toISOString(),
       endedAt: r.endedAt?.toISOString() ?? null,
@@ -898,6 +920,7 @@ export class ApprovalsService {
       ),
       reason: m.momSender ? `${m.agenda} · minutes by ${m.momSender}` : m.agenda,
       needsComment: false,
+      dayEnded: false,
       participants: view.participants,
       startedAt: view.startedAt,
       endedAt: view.endedAt,
@@ -975,6 +998,7 @@ export class ApprovalsService {
       ),
       reason: a.comment,
       needsComment: false,
+      dayEnded: false,
       participants: away.participants,
       startedAt: away.startedAt,
       endedAt: away.endedAt,
